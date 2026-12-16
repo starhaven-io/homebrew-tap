@@ -19,12 +19,17 @@ trusting token-based checks, verify that `brew --repo starhaven-io/tap` points a
 the checkout you are editing; otherwise the command audits the installed tap
 checkout, not this working tree.
 
-For a second checkout or worktree, run `just link-tap` once. Checks discover a
-unique private alias that resolves to this checkout when the canonical tap
-points elsewhere. Set `HOMEBREW_TAP_NAME` to select an alias explicitly when
-more than one exists. The helper refuses the canonical owner and will not
-replace an existing tap path. Homebrew checks fail closed when no unique alias
-resolves to this checkout.
+For a second checkout or worktree, run `just link-tap` before Homebrew checks.
+Checks discover a unique private alias that resolves to this checkout when the
+canonical tap points elsewhere. Set `HOMEBREW_TAP_NAME` to select an alias
+explicitly when more than one exists. The helper refuses the canonical owner
+and will not replace an existing tap path. Homebrew checks fail closed when no
+unique alias resolves to this checkout.
+
+Do not leave the alias installed after the task. Once the Homebrew checks and
+any push are done (the pre-push hook runs `just check`), run
+`just unlink-tap`. It removes only a symlink that resolves to this checkout
+and succeeds when nothing is linked.
 
 ## Required checks
 

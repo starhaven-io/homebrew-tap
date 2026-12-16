@@ -65,6 +65,10 @@ setup:
 link-tap alias="starhaven-worktree/tap":
     ruby scripts/link_tap_worktree.rb {{ quote(alias) }} {{ quote(justfile_directory()) }}
 
+# Remove this checkout's private tap alias once the Homebrew checks are done.
+unlink-tap alias="starhaven-worktree/tap":
+    ruby scripts/unlink_tap_worktree.rb {{ quote(alias) }} {{ quote(justfile_directory()) }}
+
 # fleet:block install-hooks
 # Install git hooks (AI trailer guard + DCO sign-off + pre-push checks). Run once per clone.
 install-hooks:

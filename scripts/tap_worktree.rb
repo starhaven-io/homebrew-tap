@@ -99,4 +99,34 @@ module TapWorktree
     end
     checkout
   end
+
+  # Removes only a symlink alias that resolves to this checkout; unlink(2) never follows it.
+  # Returns the removed path, or nil when nothing is linked.
+  def self.unlink(name, checkout)
+    validate_name!(name)
+    owner, repository = name.split("/")
+    raise Error, "refusing to remove the canonical starhaven-io owner" if owner == "starhaven-io"
+
+    checkout = directory(checkout)
+    taps_root = File.join(brew("--repository"), "Library/Taps")
+    return unless File.directory?(taps_root)
+
+    owner_path = File.join(directory(taps_root), owner)
+    raise Error, "refusing symlinked tap owner path: #{owner_path}" if File.symlink?(owner_path)
+
+    tap_path = File.join(owner_path, "homebrew-#{repository}")
+    return if !File.symlink?(tap_path) && !File.exist?(tap_path)
+    raise Error, "refusing to remove a tap that is not a symlink: #{tap_path}" unless File.symlink?(tap_path)
+
+    linked_path = if File.directory?(tap_path)
+      directory(tap_path)
+    else
+      File.readlink(tap_path).b
+    end
+    raise Error, "#{tap_path} links to #{linked_path}, not #{checkout}" if linked_path != checkout
+
+    File.unlink(tap_path)
+    Dir.rmdir(owner_path) if Dir.empty?(owner_path)
+    tap_path
+  end
 end
