@@ -12,6 +12,7 @@ begin
   checkout = TapWorktree.link(name, checkout)
   puts "Linked #{name} to #{checkout}"
   puts "Run: HOMEBREW_TAP_NAME=#{name} just check"
+  puts "Remove it when finished: just unlink-tap #{name}"
 rescue TapWorktree::Error, SystemCallError => e
   warn "link_tap_worktree: #{e.message}"
   exit 1

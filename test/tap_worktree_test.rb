@@ -9,6 +9,7 @@ require "tmpdir"
 class TapWorktreeTest < Minitest::Test
   REPOSITORY_ROOT = File.expand_path("..", __dir__).freeze
   LINKER = File.join(REPOSITORY_ROOT, "scripts", "link_tap_worktree.rb").freeze
+  UNLINKER = File.join(REPOSITORY_ROOT, "scripts", "unlink_tap_worktree.rb").freeze
   VERIFIER = File.join(REPOSITORY_ROOT, "scripts", "verify_tap_worktree.rb").freeze
   SYNTAX_CHECK = File.join(REPOSITORY_ROOT, "scripts", "check_homebrew_syntax.rb").freeze
 
@@ -301,5 +302,84 @@ class TapWorktreeTest < Minitest::Test
 
     assert status.success?, stderr
     assert_includes stdout, "test-bot --tap starhaven-worktree/tap --only-tap-syntax"
+  end
+
+  def test_unlink_removes_the_alias_and_keeps_the_checkout
+    checkout = File.join(@directory, "chéckout")
+    FileUtils.mkdir_p(checkout)
+    File.write(File.join(checkout, "keep"), "")
+    owner_path = File.join(@brew_repository, "Library/Taps/starhaven-worktree")
+    stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, LINKER, "", checkout)
+    assert status.success?, stderr
+    assert_includes stdout, "just unlink-tap starhaven-worktree/tap"
+
+    stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "", "", chdir: checkout)
+    assert status.success?, stderr
+    assert_equal "Unlinked starhaven-worktree/tap\n", stdout
+    refute File.exist?(owner_path)
+    assert File.file?(File.join(checkout, "keep"))
+
+    stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "starhaven-worktree/tap", checkout)
+    assert status.success?, stderr
+    assert_equal "starhaven-worktree/tap is not linked\n", stdout
+  end
+
+  def test_unlink_keeps_an_owner_directory_with_other_taps
+    other_tap = File.join(@brew_repository, "Library/Taps/starhaven-worktree/homebrew-other")
+    FileUtils.mkdir_p(other_tap)
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, LINKER, "starhaven-worktree/tap", REPOSITORY_ROOT)
+    assert status.success?, stderr
+
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "starhaven-worktree/tap", REPOSITORY_ROOT)
+    assert status.success?, stderr
+    refute File.symlink?(File.join(File.dirname(other_tap), "homebrew-tap"))
+    assert File.directory?(other_tap)
+  end
+
+  def test_unlink_refuses_an_alias_of_another_checkout
+    other_checkout = File.join(@directory, "other")
+    FileUtils.mkdir_p(other_checkout)
+    tap_path = File.join(@brew_repository, "Library/Taps/starhaven-worktree/homebrew-tap")
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, LINKER, "starhaven-worktree/tap", other_checkout)
+    assert status.success?, stderr
+
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "starhaven-worktree/tap", REPOSITORY_ROOT)
+    refute status.success?
+    assert_includes stderr, "not #{File.realpath(REPOSITORY_ROOT)}"
+    assert File.symlink?(tap_path)
+
+    linked_path = File.realpath(other_checkout)
+    FileUtils.rm_rf(other_checkout)
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "starhaven-worktree/tap", REPOSITORY_ROOT)
+    refute status.success?
+    assert_includes stderr, "links to #{linked_path}"
+    assert File.symlink?(tap_path)
+  end
+
+  def test_unlink_refuses_a_tap_that_is_not_a_symlink
+    tap_path = File.join(@brew_repository, "Library/Taps/existing/homebrew-tap")
+    FileUtils.mkdir_p(tap_path)
+
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "existing/tap", REPOSITORY_ROOT)
+    refute status.success?
+    assert_includes stderr, "refusing to remove a tap that is not a symlink"
+    assert File.directory?(tap_path)
+  end
+
+  def test_unlink_refuses_the_canonical_owner_and_symlinked_owners
+    taps_root = File.join(@brew_repository, "Library/Taps")
+    canonical_owner = File.join(taps_root, "starhaven-io")
+    FileUtils.mkdir_p(canonical_owner)
+    File.symlink(REPOSITORY_ROOT, File.join(canonical_owner, "homebrew-tap"))
+    File.symlink(canonical_owner, File.join(taps_root, "private"))
+
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "starhaven-io/tap", REPOSITORY_ROOT)
+    refute status.success?
+    assert_includes stderr, "refusing to remove the canonical starhaven-io owner"
+
+    _stdout, stderr, status = Open3.capture3(@env, RbConfig.ruby, UNLINKER, "private/tap", REPOSITORY_ROOT)
+    refute status.success?
+    assert_includes stderr, "refusing symlinked tap owner path"
+    assert File.symlink?(File.join(canonical_owner, "homebrew-tap"))
   end
 end
