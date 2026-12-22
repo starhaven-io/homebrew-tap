@@ -37,11 +37,16 @@ Before committing cask changes:
 
 - Run `just audit-cask <token>` for each changed cask.
 - Run `just fetch <token>` when a URL, version, or checksum changes.
-- Run `brew install Casks/<token>.rb` when the artifact layout,
-  `app`, `binary`, completions, dependencies, or `zap` behavior changes.
-- Run `brew uninstall --force --zap Casks/<token>.rb` after install
-  tests when the cask includes `zap` entries.
 - Run `just test-bot` for repository-wide syntax coverage.
+
+When the artifact layout, `app`, `binary`, completions, dependencies, or `zap`
+behavior changes, test the installation in CI, which installs, verifies, and
+zaps the cask on a clean runner for each platform. Pull requests do this for
+every changed cask; for a pushed branch without one, run
+`gh workflow run ci.yml --ref <branch> -f casks=<token> -f install=true`.
+Do not test by installing or uninstalling on a maintainer's machine: Homebrew
+keeps one installed copy per token, so a local test can replace that copy, and
+`--zap` trashes its settings.
 
 Before committing workflow changes:
 
