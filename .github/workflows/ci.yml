@@ -275,6 +275,53 @@ jobs:
             exit 1
           fi
 
+      - name: Exercise installed CLI
+        if: steps.install.outcome == 'success' && matrix.cask != 'brewy'
+        env:
+          CASK: ${{ matrix.cask }}
+        run: |
+          smoke="${RUNNER_TEMP}/cli-smoke"
+          mkdir -p "${smoke}/home" "${smoke}/project/.github/workflows"
+          # Clearing the environment keeps tokens and settings overrides out of the result.
+          cli=(env -i "HOME=${smoke}/home" "PATH=${PATH}" "$(brew --prefix)/bin/${CASK}")
+          expected_status=0
+          case "${CASK}" in
+            macosdb)
+              # Probing the site first tells an outage apart from a broken release.
+              if ! curl --fail --silent --show-error --output /dev/null --max-time 30 \
+                --retry 5 --retry-delay 15 --retry-all-errors \
+                "https://macosdb.com/api/v1/macos/releases.json"; then
+                echo "::error::macosdb.com is unavailable, so this release is untested, not broken. Rerun this job once the site is back."
+                exit 1
+              fi
+              arguments=(list --major 15)
+              expected_output="24A335"
+              ;;
+            midden)
+              echo '{"projects": {"/missing/smoke-project": {}}}' > "${smoke}/home/.claude.json"
+              arguments=(doctor "${smoke}/project")
+              expected_output="/missing/smoke-project"
+              ;;
+            pinprick)
+              cp test/fixtures/unsafe-workflow.yml "${smoke}/project/.github/workflows/unsafe.yml"
+              arguments=(audit "${smoke}/project")
+              expected_status=1
+              expected_output=".github/workflows/unsafe.yml:7"
+              ;;
+            *)
+              echo "::error::No command to exercise ${CASK}; add one to this step"
+              exit 1
+              ;;
+          esac
+          status=0
+          output="$("${cli[@]}" "${arguments[@]}")" || status=$?
+          printf '%s\n' "${output}"
+          if [[ "${status}" -ne "${expected_status}" || "${output}" != *"${expected_output}"* ]]; then
+            echo "::error::${CASK} ${arguments[0]} exited ${status}; expected exit ${expected_status} and output containing ${expected_output}"
+            exit 1
+          fi
+        timeout-minutes: 10
+
       - name: Uninstall cask
         if: always() && steps.install.outcome == 'success'
         env:

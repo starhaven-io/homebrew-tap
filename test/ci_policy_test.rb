@@ -217,6 +217,54 @@ class CiPolicyTest < Minitest::Test
     end
   end
 
+  def test_installed_cli_must_run_a_real_command
+    smoke = job_step(@ci.fetch("jobs").fetch("cask"), "Exercise installed CLI")
+    assert_equal "steps.install.outcome == 'success' && matrix.cask != 'brewy'", smoke.fetch("if")
+    script = <<~BASH + smoke.fetch("run")
+      set -euo pipefail
+      brew() { echo "$TEST_PREFIX"; }
+      curl() { return "$SITE_STATUS"; }
+    BASH
+    # Working stand-ins answer from the fixture they were given, so a pass shows it reached them.
+    working = {
+      "macosdb"  => 'test "$1" = list && echo "15.0 24A335"',
+      "midden"   => 'test "$1" = doctor && cat "$HOME/.claude.json"',
+      "pinprick" => 'test "$1" = audit && cd "$2" && grep -n bash .github/workflows/unsafe.yml /dev/null; exit 1',
+    }
+    broken = ['test "$1" = --version && echo "$0 1.0"', 'echo "$0 1.0"', "kill -SEGV $$", "exit 1"]
+
+    Dir.mktmpdir do |prefix|
+      FileUtils.mkdir_p(File.join(prefix, "bin"))
+      exercise = lambda do |cask, body, site_status: 0|
+        binary = File.join(prefix, "bin", cask)
+        File.write(binary, "#!/bin/sh\n#{body}\n")
+        File.chmod(0755, binary)
+        env = { "TEST_PREFIX" => prefix, "RUNNER_TEMP" => prefix, "CASK" => cask, "SITE_STATUS" => site_status.to_s }
+        output, status = Open3.capture2e(env, "bash", "-c", script, chdir: File.expand_path("..", __dir__))
+        [status.success?, output]
+      end
+
+      working.each do |cask, body|
+        passed, output = exercise.call(cask, body)
+        assert passed, output
+        broken.each do |broken_body|
+          passed, output = exercise.call(cask, broken_body)
+          refute passed, "#{cask} passed with: #{broken_body}"
+          assert_includes output, "::error::#{cask} "
+        end
+      end
+
+      passed, output = exercise.call("macosdb", working.fetch("macosdb"), site_status: 22)
+      refute passed
+      assert_includes output, "::error::macosdb.com is unavailable"
+      assert exercise.call("midden", working.fetch("midden"), site_status: 22).first
+
+      passed, output = exercise.call("unlisted", "exit 0")
+      refute passed
+      assert_includes output, "No command to exercise unlisted"
+    end
+  end
+
   private
 
   def step(name)
