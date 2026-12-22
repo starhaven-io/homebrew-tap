@@ -2,10 +2,10 @@ cask "midden" do
   arch arm: "aarch64", intel: "x86_64"
   os macos: "apple-darwin", linux: "unknown-linux-gnu"
 
-  version "0.9.4"
-  sha256 arm:          "3f926ae738d443fcc44dc0271e4df0a4991f0ebd53a046b649e821f3d87b3fed",
-         arm64_linux:  "b0af5d29e7cecbafd22cb976abcfc9640a3fe36640c9504713de7ef5d09ddd3a",
-         x86_64_linux: "29d36f46325fd9974fb9e4a5e4a1abf8a8f29e26e9b7649c69be3273828cbc34"
+  version "0.9.5"
+  sha256 arm:          "69d37b4f6b3eab054d860d283b4717f4d71426affd1403c8e791863683703365",
+         arm64_linux:  "975ecf7dd301716c261d083c5e66f38fe23da5087bfdfd6f20aab80c9551e77e",
+         x86_64_linux: "c6594ca0d5b48823383779e09cbf83622797c2cfb3e51c123d2c80cf81714dab"
 
   on_macos do
     depends_on arch: :arm64
