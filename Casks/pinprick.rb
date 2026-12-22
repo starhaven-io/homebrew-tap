@@ -2,10 +2,10 @@ cask "pinprick" do
   arch arm: "aarch64", intel: "x86_64"
   os macos: "apple-darwin", linux: "unknown-linux-gnu"
 
-  version "0.36.0"
-  sha256 arm:          "d659d6dc970a931ba8aa95ef27b661d460ed92a0b841528ff8d8e3df60936b33",
-         arm64_linux:  "713b7ddf303aead2596867c42a8fa2b22199d622308c007c2003307653395ba2",
-         x86_64_linux: "1e8c5d3a4c0cb58cfb34c98c36353a59d3f66f1e8b81bc220bc06517a8b93954"
+  version "0.37.0"
+  sha256 arm:          "9816728cb8cb0136fcd794c2420cc5ca48b7dd7f2d1d0d4fd530ba645ce3076e",
+         arm64_linux:  "3cdb12f7f7c921f6b7f0189833fe65bf0d3b30c9720456b2c0129288dbf567f2",
+         x86_64_linux: "c6d493897215964e4c0cb994b1eaff8adddf30c7c6963915d27cae2e16099250"
 
   on_macos do
     depends_on arch: :arm64
